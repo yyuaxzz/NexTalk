@@ -39,6 +39,7 @@ let peerConnection = null;
 let localAudioStream = null;
 let pendingIceCandidates = [];
 let rtcConfigPromise = null;
+let remoteAudioStream = null;
 
 function showToast(message) {
   toast.textContent = message;
@@ -254,9 +255,24 @@ async function preparePeerConnection() {
   localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
   peerConnection = new RTCPeerConnection(config);
   localAudioStream.getTracks().forEach((track) => peerConnection.addTrack(track, localAudioStream));
-  peerConnection.ontrack = (event) => {
-    remoteAudio.srcObject = event.streams[0];
-    remoteAudio.play().catch(() => showToast("Нажми на страницу, чтобы разрешить звук."));
+  // Build a stable remote stream even if the browser supplies no event.streams.
+  remoteAudioStream = remoteAudioStream || new MediaStream();
+  remoteAudio.autoplay = true;
+  remoteAudio.muted = false;
+  remoteAudio.volume = 1;
+  remoteAudio.setAttribute("playsinline", "");
+  remoteAudio.srcObject = remoteAudioStream;
+  peerConnection.ontrack = async (event) => {
+    if (event.track && !remoteAudioStream.getTracks().some((track) => track.id === event.track.id)) {
+      remoteAudioStream.addTrack(event.track);
+    }
+    remoteAudio.srcObject = remoteAudioStream;
+    try {
+      await remoteAudio.play();
+      callStatus.textContent = "Голос подключён";
+    } catch (error) {
+      showToast("Браузер заблокировал звук. Нажми на экран или кнопку звонка, чтобы включить звук.");
+    }
   };
   peerConnection.onicecandidate = (event) => {
     if (event.candidate && currentCall && socket) {
@@ -268,8 +284,9 @@ async function preparePeerConnection() {
     if (peerConnection.connectionState === "connected") {
       callStatus.textContent = "Разговор · 00:00";
       startCallClock();
+      remoteAudio.play().catch(() => showToast("Нажми на экран, чтобы включить звук собеседника."));
     } else if (["failed", "disconnected"].includes(peerConnection.connectionState)) {
-      callStatus.textContent = "Проблема с соединением…";
+      callStatus.textContent = "Нет аудиосоединения. Проверьте сеть или TURN.";
     }
   };
 }
@@ -302,7 +319,9 @@ function cleanupCall() {
   peerConnection = null;
   if (localAudioStream) localAudioStream.getTracks().forEach((track) => track.stop());
   localAudioStream = null;
+  remoteAudio.pause();
   remoteAudio.srcObject = null;
+  remoteAudioStream = null;
   pendingIceCandidates = [];
   currentCall = null;
   callOverlay.classList.add("hidden");
@@ -369,6 +388,11 @@ muteCallButton.addEventListener("click", () => {
   if (!track) return;
   track.enabled = !track.enabled;
   muteCallButton.textContent = track.enabled ? "Выключить микрофон" : "Включить микрофон";
+});
+
+// Some browsers require a fresh user gesture before remote audio can play.
+callOverlay.addEventListener("click", () => {
+  if (remoteAudio.srcObject) remoteAudio.play().catch(() => {});
 });
 
 searchInput.addEventListener("input", () => {
