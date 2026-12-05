@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100d20">\n  <meta name="description" content="NexTalk — пространство для личного общения и голосовых звонков.">\n  <title>NexTalk — мессенджер</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="authView" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand-mark">N<span>✦</span></div>
+      <h1>NexTalk</h1>
+      <p class="muted">Твои люди. Твои разговоры. Всё в одном месте.</p>
+      <div class="tabs">
+        <button id="loginTab" class="tab active">Вход</button>
+        <button id="registerTab" class="tab">Регистрация</button>
+      </div>
+      <form id="authForm">
+        <label>Username</label>
+        <input id="usernameInput" autocomplete="username" minlength="3" maxlength="20" placeholder="например, alex_01" required>
+        <label>Пароль</label>
+        <input id="passwordInput" type="password" autocomplete="current-password" minlength="8" maxlength="72" placeholder="Минимум 8 символов" required>
+        <button id="authSubmit" class="primary wide" type="submit">Войти</button>
+      </form>
+      <p id="authError" class="error"></p>
+      <p class="hint">Username: 3–20 символов, латиница, цифры и подчёркивание.</p>
+    </section>
+  </main>
+
+  <main id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <header class="side-header">
+        <div class="brand-mark small">N<span>✦</span></div>
+        <div><strong>NexTalk</strong><small>пространство для общения</small></div>
+        <button id="notifyButton" class="icon-button notify-button" type="button" title="Включить уведомления" aria-label="Включить уведомления">♧<span id="unreadBadge" class="unread-badge hidden">0</span></button>
+        <button id="logoutButton" class="icon-button" title="Выйти">↗</button>
+      </header>
+      <div class="profile">
+        <div id="myAvatar" class="avatar">N</div>
+        <div class="profile-info"><strong id="myUsername"></strong><small><span class="online-dot"></span> В сети</small></div>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" placeholder="Найти по username..." autocomplete="off">
+      </div>
+      <div class="section-title">ПОЛЬЗОВАТЕЛИ</div>
+      <div id="userList" class="user-list">
+        <div class="empty-note">Введи username для поиска</div>
+      </div>
+    </aside>
+
+    <section class="chat-panel">
+      <div id="emptyChat" class="empty-chat">
+        <div class="empty-icon">✦</div>
+        <h2>Добро пожаловать в NexTalk</h2>
+        <p>Найди человека по username и начни разговор.</p>
+      </div>
+      <div id="activeChat" class="active-chat hidden">
+        <header class="chat-header">
+          <div id="chatAvatar" class="avatar">?</div>
+          <div class="chat-heading"><strong id="chatUsername"></strong><small id="chatPresence">личный чат</small></div>
+          <button id="callButton" class="call-button" type="button" title="Позвонить" aria-label="Позвонить">☎</button>
+        </header>
+        <div id="messages" class="messages"></div>
+        <form id="messageForm" class="composer">
+          <input id="messageInput" maxlength="2000" placeholder="Напиши сообщение..." autocomplete="off">
+          <button class="send-button" type="submit" aria-label="Отправить">➤</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <section id="callOverlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="callTitle">
+    <div class="call-card">
+      <div class="call-orb">☎</div>
+      <p class="call-eyebrow">NexTalk · голосовой вызов</p>
+      <h2 id="callTitle">Звонок</h2>
+      <p id="callStatus" class="call-status">Подключение…</p>
+      <div id="incomingActions" class="call-actions hidden">
+        <button id="acceptCallButton" class="accept-call" type="button">Принять</button>
+        <button id="rejectCallButton" class="reject-call" type="button">Отклонить</button>
+      </div>
+      <div id="activeActions" class="call-actions hidden">
+        <button id="muteCallButton" class="mute-call" type="button">Выключить микрофон</button>
+        <button id="endCallButton" class="reject-call" type="button">Завершить</button>
+      </div>
+    </div>
+  </section>
+  <audio id="remoteAudio" autoplay></audio>
+  <div id="toast" class="toast"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
