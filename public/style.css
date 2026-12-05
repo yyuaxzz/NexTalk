@@ -86,3 +86,13 @@ input:focus{border-color:#a887ff;box-shadow:0 0 0 4px #a887ff20}
 .user-item{position:relative}
 .user-unread{margin-left:auto;min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;border-radius:20px;background:#8757ee;color:white;font-size:10px;font-weight:800}
 @media(max-width:720px){.notify-button{display:none}}
+
+
+/* Scrollable chat/user list: keep the sidebar controls fixed while the list scrolls */
+.sidebar{min-height:0;overflow:hidden}
+.user-list{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#66529b #11182a}
+.user-list::-webkit-scrollbar,.messages::-webkit-scrollbar{width:8px}
+.user-list::-webkit-scrollbar-track,.messages::-webkit-scrollbar-track{background:#11182a;border-radius:8px}
+.user-list::-webkit-scrollbar-thumb,.messages::-webkit-scrollbar-thumb{background:#66529b;border:2px solid #11182a;border-radius:8px}
+.user-list::-webkit-scrollbar-thumb:hover,.messages::-webkit-scrollbar-thumb:hover{background:#9272d6}
+.messages{min-height:0;overscroll-behavior:contain}
