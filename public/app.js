@@ -26,8 +26,6 @@ const acceptCallButton = document.getElementById("acceptCallButton");
 const rejectCallButton = document.getElementById("rejectCallButton");
 const muteCallButton = document.getElementById("muteCallButton");
 const endCallButton = document.getElementById("endCallButton");
-const notifyButton = document.getElementById("notifyButton");
-const unreadBadge = document.getElementById("unreadBadge");
 
 let mode = "login";
 let token = localStorage.getItem("nextalk_token");
@@ -36,96 +34,6 @@ let selectedUser = null;
 let socket = null;
 let searchTimer = null;
 const knownUsers = new Map();
-const unreadCounts = new Map();
-let notificationsEnabled = localStorage.getItem("nextalk_notifications") === "on";
-
-function totalUnread() {
-  let total = 0;
-  for (const count of unreadCounts.values()) total += count;
-  return total;
-}
-
-function updateUnreadUI() {
-  const total = totalUnread();
-  unreadBadge.textContent = total > 99 ? "99+" : String(total);
-  unreadBadge.classList.toggle("hidden", total === 0);
-  document.title = total ? `(${total}) NexTalk` : "NexTalk — мессенджер";
-  userList.querySelectorAll(".user-item").forEach((item) => {
-    const id = Number(item.dataset.userId);
-    let badge = item.querySelector(".user-unread");
-    const count = unreadCounts.get(id) || 0;
-    if (count && !badge) {
-      badge = document.createElement("span");
-      badge.className = "user-unread";
-      item.append(badge);
-    }
-    if (badge) {
-      badge.textContent = count > 99 ? "99+" : String(count);
-      badge.classList.toggle("hidden", count === 0);
-    }
-  });
-}
-
-function playMessageSound() {
-  try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    const context = new AudioContextClass();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = 740;
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.045, context.currentTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.17);
-    oscillator.onended = () => context.close();
-  } catch (_) {}
-}
-
-notifyButton.addEventListener("click", async () => {
-  if (!("Notification" in window)) {
-    showToast("Этот браузер не поддерживает уведомления.");
-    return;
-  }
-  if (Notification.permission === "denied") {
-    showToast("Разреши уведомления для NexTalk в настройках браузера.");
-    return;
-  }
-  if (Notification.permission === "default") {
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") {
-      showToast("Разрешение на уведомления не получено.");
-      return;
-    }
-  }
-  notificationsEnabled = !notificationsEnabled;
-  localStorage.setItem("nextalk_notifications", notificationsEnabled ? "on" : "off");
-  notifyButton.classList.toggle("enabled", notificationsEnabled);
-  notifyButton.title = notificationsEnabled ? "Отключить уведомления" : "Включить уведомления";
-  showToast(notificationsEnabled ? "Уведомления включены." : "Уведомления отключены.");
-});
-
-function notifyIncomingMessage(message) {
-  unreadCounts.set(message.senderId, (unreadCounts.get(message.senderId) || 0) + 1);
-  updateUnreadUI();
-  playMessageSound();
-  if (notificationsEnabled && ("Notification" in window) && Notification.permission === "granted" && document.hidden) {
-    const notification = new Notification(`Сообщение от @${message.senderUsername}`, {
-      body: message.body.slice(0, 140),
-      tag: `nextalk-user-${message.senderId}`
-    });
-    notification.onclick = () => {
-      window.focus();
-      const user = knownUsers.get(message.senderId);
-      if (user) openChat(user);
-      notification.close();
-    };
-  }
-}
 let currentCall = null;
 let peerConnection = null;
 let localAudioStream = null;
@@ -184,8 +92,6 @@ authForm.addEventListener("submit", async (event) => {
 
 async function enterApp(user) {
   currentUser = user;
-  notifyButton.classList.toggle("enabled", notificationsEnabled && ("Notification" in window) && Notification.permission === "granted");
-  notifyButton.title = notificationsEnabled ? "Отключить уведомления" : "Включить уведомления";
   authView.classList.add("hidden");
   appView.classList.remove("hidden");
   document.getElementById("myUsername").textContent = user.username;
@@ -205,13 +111,7 @@ function connectSocket() {
   });
 
   socket.on("new_message", (message) => {
-    if (!selectedUser) {
-      if (message.senderId !== currentUser.id) {
-        knownUsers.set(message.senderId, { id: message.senderId, username: message.senderUsername });
-        notifyIncomingMessage(message);
-      }
-      return;
-    }
+    if (!selectedUser) return;
     const belongsToOpenChat =
       (message.senderId === currentUser.id && message.recipientId === selectedUser.id) ||
       (message.senderId === selectedUser.id && message.recipientId === currentUser.id);
@@ -220,8 +120,6 @@ function connectSocket() {
         renderMessage(message);
       }
     } else if (message.senderId !== currentUser.id) {
-      knownUsers.set(message.senderId, { id: message.senderId, username: message.senderUsername });
-      notifyIncomingMessage(message);
       showToast(`Новое сообщение от @${message.senderUsername}`);
     }
   });
@@ -421,15 +319,30 @@ function endCurrentCall(notifyServer) {
   cleanupCall();
 }
 
-callButton.addEventListener("click", () => {
+callButton.addEventListener("click", async () => {
   if (!selectedUser || !socket || currentCall) return;
+  const recipient = selectedUser;
   callButton.disabled = true;
-  socket.emit("call:invite", { recipientId: selectedUser.id }, (result) => {
-    if (result?.error) { callButton.disabled = false; showToast(result.error); return; }
-    currentCall = { callId: result.callId, peerId: selectedUser.id, peerUsername: selectedUser.username, role: "caller", status: "ringing" };
-    showCall("@" + selectedUser.username, "Вызов…", "active");
-    playCallTone();
-  });
+  try {
+    // Ask for microphone permission immediately from the user's click,
+    // before sending the invitation, so the browser prompt is not delayed.
+    await preparePeerConnection();
+    socket.emit("call:invite", { recipientId: recipient.id }, (result) => {
+      if (result?.error) {
+        cleanupCall();
+        showToast(result.error);
+        return;
+      }
+      currentCall = { callId: result.callId, peerId: recipient.id, peerUsername: recipient.username, role: "caller", status: "ringing" };
+      showCall("@" + recipient.username, "Вызов…", "active");
+      playCallTone();
+    });
+  } catch (error) {
+    cleanupCall();
+    showToast(error.name === "NotAllowedError"
+      ? "Разреши доступ к микрофону в настройках браузера и попробуй снова."
+      : (error.message || "Не удалось получить доступ к микрофону."));
+  }
 });
 
 acceptCallButton.addEventListener("click", async () => {
@@ -493,13 +406,6 @@ async function searchUsers(query) {
       meta.append(name, status);
       item.append(avatar, meta);
       item.addEventListener("click", () => openChat(user));
-      const unread = unreadCounts.get(user.id) || 0;
-      if (unread) {
-        const badge = document.createElement("span");
-        badge.className = "user-unread";
-        badge.textContent = unread > 99 ? "99+" : String(unread);
-        item.append(badge);
-      }
       userList.append(item);
     });
   } catch (error) {
@@ -509,8 +415,6 @@ async function searchUsers(query) {
 
 async function openChat(user) {
   selectedUser = user;
-  unreadCounts.delete(user.id);
-  updateUnreadUI();
   emptyChat.classList.add("hidden");
   activeChat.classList.remove("hidden");
   document.getElementById("chatUsername").textContent = "@" + user.username;
@@ -573,8 +477,6 @@ function logout() {
   currentUser = null;
   if (currentCall) endCurrentCall(true);
   selectedUser = null;
-  unreadCounts.clear();
-  updateUnreadUI();
   callButton.disabled = true;
   localStorage.removeItem("nextalk_token");
   appView.classList.add("hidden");
