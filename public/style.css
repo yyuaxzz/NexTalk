@@ -96,3 +96,14 @@ input:focus{border-color:#a887ff;box-shadow:0 0 0 4px #a887ff20}
 .user-list::-webkit-scrollbar-thumb,.messages::-webkit-scrollbar-thumb{background:#66529b;border:2px solid #11182a;border-radius:8px}
 .user-list::-webkit-scrollbar-thumb:hover,.messages::-webkit-scrollbar-thumb:hover{background:#9272d6}
 .messages{min-height:0;overscroll-behavior:contain}
+
+
+/* Reliable scrolling for long conversations: constrain every flex/grid parent. */
+.app-shell{grid-template-rows:minmax(0,1fr);min-height:0}
+.chat-panel{min-height:0;overflow:hidden}
+.active-chat{flex:1 1 0;height:auto;min-height:0;overflow:hidden}
+.messages{flex:1 1 0;min-height:0;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#66529b #11182a}
+.messages::-webkit-scrollbar{width:8px}
+.messages::-webkit-scrollbar-track{background:#11182a;border-radius:8px}
+.messages::-webkit-scrollbar-thumb{background:#66529b;border:2px solid #11182a;border-radius:8px}
+.messages::-webkit-scrollbar-thumb:hover{background:#9272d6}
