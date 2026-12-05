@@ -14,7 +14,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.16.0
-      - key: JWT_SECRET
+      - key: JWT_SECRET=xejuj-BcQbxYG0g6OyT35pNj7UKCoZkYT_l-5SJSF-gYi1iV7iLp0zEhBwnep8sT
         generateValue: true
       - key: DATA_DIR
         value: /var/data
